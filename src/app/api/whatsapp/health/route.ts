@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { getSecretsAdminClient } from '@/lib/supabase/secrets-client'
 import { getPhoneNumberHealth } from '@/lib/whatsapp/meta-api'
 import {
   parseMessagingLimit,
@@ -28,7 +29,7 @@ export async function GET() {
     const limit = checkRateLimit(`whatsapp-health:${userId}`, RATE_LIMITS.whatsappHealth)
     if (!limit.success) return rateLimitResponse(limit)
 
-    const { data: config } = await supabase
+    const { data: config } = await getSecretsAdminClient(supabase)
       .from('whatsapp_config')
       .select('phone_number_id, access_token, status')
       .eq('account_id', accountId)

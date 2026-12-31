@@ -35,6 +35,7 @@ interface Profile {
   beta_features: string[];
   account_id: string | null;
   account_role: AccountRole | null;
+  branch_scope_restricted: boolean;
 }
 
 interface AccountSummary {
@@ -130,6 +131,10 @@ interface AuthContextValue {
   canEditSettings: boolean;
   /** True if the caller can send messages and edit operational data (agent+). */
   canSendMessages: boolean;
+  /** True if the caller's branch visibility is explicitly restricted (`D-03`). */
+  branchScopeRestricted: boolean;
+  /** True for `owner` or `admin` with `branch_scope_restricted = false`. */
+  isUnrestrictedAdmin: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -152,6 +157,7 @@ interface ProfileRow {
   beta_features: string[] | null;
   account_id: string | null;
   account_role: string | null;
+  branch_scope_restricted: boolean | null;
 }
 
 /**
@@ -192,7 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const result = await supabase
           .from("profiles")
           .select(
-            "id, full_name, email, avatar_url, role, beta_features, account_id, account_role",
+            "id, full_name, email, avatar_url, role, beta_features, account_id, account_role, branch_scope_restricted",
           )
           .eq("user_id", userId)
           .maybeSingle();
@@ -280,6 +286,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           beta_features: data.beta_features ?? [],
           account_id: data.account_id ?? null,
           account_role: accountRole,
+          branch_scope_restricted: data.branch_scope_restricted === true,
         });
         setAccount(accountRow);
         if (!data.account_id || !accountRole) {
@@ -392,7 +399,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshProfile = useCallback(async () => {
     if (!user?.id) return;
     await fetchProfile(user.id);
-  }, [user?.id, fetchProfile]);
+  }, [user, fetchProfile]);
 
   // Derive the role booleans once per profile change rather than on
   // every consumer render. Cheap regardless, but the memo also gives
@@ -410,8 +417,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       canManageMembers: role ? canManageMembersFor(role) : false,
       canEditSettings: role ? canEditSettingsFor(role) : false,
       canSendMessages: role ? canSendMessagesFor(role) : false,
+      branchScopeRestricted: profile?.branch_scope_restricted === true,
+      isUnrestrictedAdmin:
+        role === "owner" ||
+        (role === "admin" && profile?.branch_scope_restricted !== true),
     };
-  }, [profile?.account_role, profile?.account_id]);
+  }, [profile?.account_role, profile?.account_id, profile?.branch_scope_restricted]);
 
   // Signed out is not a broken account — the shell redirects to /login
   // before anything reads this.
@@ -481,6 +492,8 @@ export function useAuth(): AuthContextValue {
       canManageMembers: false,
       canEditSettings: false,
       canSendMessages: false,
+      branchScopeRestricted: false,
+      isUnrestrictedAdmin: false,
     };
   }
   return ctx;

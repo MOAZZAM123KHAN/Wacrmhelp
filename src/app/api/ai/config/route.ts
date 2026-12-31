@@ -11,6 +11,7 @@ import { embedTexts } from '@/lib/ai/embeddings'
 import { AiError, type AiProvider } from '@/lib/ai/types'
 import { normalizeOpenAiCompatibleBaseUrl } from '@/lib/ai/providers/openai-compatible'
 import { canReuseStoredAiKey } from '@/lib/ai/stored-key'
+import { getSecretsAdminClient } from '@/lib/supabase/secrets-client'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -32,30 +33,42 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from('ai_configs')
-      // `api_key` is selected only to derive `has_key` — it is stripped
-      // out below and never returned to the client.
       .select(
-        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key',
+        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, has_api_key, has_embeddings_api_key, api_key, embeddings_api_key',
       )
       .eq('account_id', accountId)
       .maybeSingle()
 
     if (error) {
-      console.error('[ai/config GET] fetch error:', error)
-      return NextResponse.json(
-        { error: t('ai.loadConfigFailed') },
-        { status: 500 },
-      )
+      // Fallback for databases where has_* columns do not exist yet or
+      // column-level REVOKE blocks api_key: read safe columns only.
+      const fallback = await supabase
+        .from('ai_configs')
+        .select(
+          'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, has_api_key, has_embeddings_api_key',
+        )
+        .eq('account_id', accountId)
+        .maybeSingle()
+      if (fallback.error) {
+        console.error('[ai/config GET] fetch error:', fallback.error)
+        return NextResponse.json(
+          { error: t('ai.loadConfigFailed') },
+          { status: 500 },
+        )
+      }
+      if (!fallback.data) return NextResponse.json({ configured: false })
+      return NextResponse.json({
+        configured: true,
+        ...fallback.data,
+      })
     }
 
     if (!data) return NextResponse.json({ configured: false })
-    // The keys are selected only to derive the has_* flags; neither is
-    // returned to the client.
-    const { api_key, embeddings_api_key, ...safe } = data
+    const { api_key, embeddings_api_key, has_api_key, has_embeddings_api_key, ...safe } = data as Record<string, unknown>
     return NextResponse.json({
       configured: true,
-      has_key: !!api_key,
-      has_embeddings_key: !!embeddings_api_key,
+      has_key: typeof has_api_key === 'boolean' ? has_api_key : !!api_key,
+      has_embeddings_key: typeof has_embeddings_api_key === 'boolean' ? has_embeddings_api_key : !!embeddings_api_key,
       ...safe,
     })
   } catch (err) {
@@ -134,7 +147,7 @@ export async function POST(request: Request) {
     const clearEmbeddingsKey = body.embeddings_api_key === null
 
     // Reuse the stored key when the form didn't send a fresh one.
-    const { data: existing } = await supabase
+    const { data: existing } = await getSecretsAdminClient(supabase)
       .from('ai_configs')
       .select('id, provider, model, base_url, api_key')
       .eq('account_id', accountId)

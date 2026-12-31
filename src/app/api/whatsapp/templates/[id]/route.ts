@@ -6,6 +6,7 @@ import {
   toErrorResponse,
 } from '@/lib/auth/account'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { getSecretsAdminClient } from '@/lib/supabase/secrets-client'
 import {
   deleteMessageTemplate,
   editMessageTemplate,
@@ -145,7 +146,7 @@ export async function PATCH(
     }
 
     if (!isDryRun()) {
-      const { data: config, error: configError } = await supabase
+      const { data: config, error: configError } = await getSecretsAdminClient(supabase)
         .from('whatsapp_config')
         .select('*')
         .eq('account_id', accountId)
@@ -274,7 +275,7 @@ export async function DELETE(
     }
 
     if (existing.meta_template_id && !isDryRun()) {
-      const { data: config, error: configError } = await supabase
+      const { data: config, error: configError } = await getSecretsAdminClient(supabase)
         .from('whatsapp_config')
         .select('*')
         .eq('account_id', accountId)

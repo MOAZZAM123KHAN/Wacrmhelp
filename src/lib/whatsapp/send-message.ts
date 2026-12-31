@@ -20,6 +20,7 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSecretsAdminClient } from '@/lib/supabase/secrets-client';
 
 import {
   sendTextMessage,
@@ -259,7 +260,8 @@ export async function sendMessageToConversation(
   const sanitizedPhone = hasValidPhone ? sendTarget : '';
 
   // WhatsApp config, account-scoped.
-  const { data: config, error: configError } = await db
+  const secretsDb = getSecretsAdminClient(db);
+  const { data: config, error: configError } = await secretsDb
     .from('whatsapp_config')
     .select('*')
     .eq('account_id', accountId)

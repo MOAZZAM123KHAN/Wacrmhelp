@@ -6,6 +6,7 @@ import { validateAiCredentials } from '@/lib/ai/validate'
 import { AiError, type AiProvider } from '@/lib/ai/types'
 import { normalizeOpenAiCompatibleBaseUrl } from '@/lib/ai/providers/openai-compatible'
 import { canReuseStoredAiKey } from '@/lib/ai/stored-key'
+import { getSecretsAdminClient } from '@/lib/supabase/secrets-client'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     const rawKey = typeof body.api_key === 'string' ? body.api_key.trim() : ''
     let apiKeyPlain = rawKey
     if (!apiKeyPlain || provider === 'openai_compatible') {
-      const { data } = await supabase
+      const { data } = await getSecretsAdminClient(supabase)
         .from('ai_configs')
         .select('api_key, provider, base_url')
         .eq('account_id', accountId)

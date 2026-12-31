@@ -151,7 +151,9 @@ export function WhatsAppConfig() {
       // remains accurate.
       const { data, error } = await supabase
         .from('whatsapp_config')
-        .select('*')
+        .select(
+          'id, user_id, phone_number_id, waba_id, status, connected_at, registered_at, subscribed_apps_at, last_registration_error, mirror_inbound_media, has_verify_token',
+        )
         .eq('account_id', acctId)
         .maybeSingle();
 
@@ -160,14 +162,14 @@ export function WhatsAppConfig() {
       }
 
       if (data) {
-        setConfig(data);
+        setConfig(data as unknown as WhatsAppConfigType);
         setPhoneNumberId(data.phone_number_id || '');
         setWabaId(data.waba_id || '');
         setAccessToken(MASKED_TOKEN);
-        // Same treatment as the access token: the row carries the encrypted
-        // value, which is enough to know one exists. Show a mask instead of
-        // an empty box so nobody concludes the token was never saved.
-        setVerifyToken(data.verify_token ? MASKED_TOKEN : '');
+        // Same treatment as the access token: the row carries a boolean
+        // metadata flag indicating whether a token exists, without ever
+        // reading ciphertext into the browser.
+        setVerifyToken(data.has_verify_token ? MASKED_TOKEN : '');
         setVerifyEdited(false);
         setPin('');
         setTokenEdited(false);

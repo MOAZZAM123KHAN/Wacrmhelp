@@ -1,0 +1,35 @@
+# Repository Guidance
+
+## Project context
+
+This repository is an existing WhatsApp CRM being prepared for IS MOTORS lead and marketing workflows. Preserve the existing WhatsApp inbox, contacts, conversations, pipelines/deals, authentication, account tenancy, automations, AI, and public API unless a task explicitly authorizes a compatible change.
+
+## Safety and data handling
+
+- Never read or print secret values from `.env*`, local settings, logs, database dumps, or credentials. Refer only to variable names and report missing configuration, not values.
+- Never run production migrations, destructive database operations, real WhatsApp/customer communications, advertising conversion uploads, calls, review actions, or external provider writes during tests.
+- Preserve user changes, dependency edits, generated workspace output, and existing documentation. Do not restore deleted files without explicit approval.
+- Do not install or upgrade dependencies, change authentication/tenant architecture, or modify existing application behavior unless authorized by the task owner.
+- Keep account-scoped authorization and RLS intact. Never trust a client-supplied account or branch ID as authority.
+- Clearly distinguish implemented, proposed, and unverified functionality. Never use fabricated data as production data.
+
+## Engineering practices
+
+- Consult documentation for the installed Next.js version before changing Next.js code.
+- Reuse existing contacts, conversations/messages, profiles, deals/pipelines, and automation services where appropriate; avoid duplicate identity or message stores.
+- Treat customer, vehicle, service enquiry, communication, source, campaign, appointment, conversion, and actual revenue as distinct concepts.
+- Isolate external providers behind authenticated adapters with schema validation, idempotency, bounded retries, observable failures, and server-side credentials.
+- Keep changes surgical, follow repository patterns, handle errors explicitly, and avoid broad catches or success-shaped fallbacks.
+- Add focused tests for introduced behavior. Do not weaken existing assertions to make a suite pass.
+
+## Project boundaries and validation
+
+- Root application TypeScript checks use `tsconfig.json`; the separate `mcp-server` package has its own `tsconfig.json` and must be checked independently with `npm --prefix mcp-server run typecheck`.
+- Run `.\node_modules\.bin\tsc.cmd --noEmit --incremental false` for the root typecheck.
+- Run `.\node_modules\.bin\eslint.cmd .` for lint and `.\node_modules\.bin\vitest.cmd run --maxWorkers=4` for the full unit suite.
+- Do not overwrite an existing `.next` directory to validate a build. Use a temporary isolated copy that excludes environment files and uses non-production placeholders only when required.
+- Run Supabase migrations only against a confirmed disposable local database. Never infer that a CLI installation means a local database is running.
+
+## IS MOTORS feature gate
+
+Lead/vehicle/branch models, provider integrations, navigation changes, and workflow changes remain proposals until approved. Consult `docs/is-motors/DECISIONS.md` and `docs/is-motors/DEVELOPMENT_ROADMAP.md`; preserve the existing WhatsApp conversation uniqueness/routing behavior until a compatibility plan is approved.
